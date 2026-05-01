@@ -2,12 +2,15 @@ from django import forms
 from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.contrib.auth.decorators import login_required
+
+from bakerystore.transactions import AddProduct, ProductDoesNotExist, ProductExists, UpdateProduct, ValuesOfProductAreValid
 from .forms import CustomerForm, HomeDeliveryForm, InvoiceForm,ProductForm,OrderForm,OrderListForm, UpdateProductForm
 from .models import Customer, Discount, HomeDelivery, Invoice, Order,Product,OrderList,Bill, Supplier
 from datetime import date
 from django.db.models import Count,Sum
 from django.views.generic import TemplateView
-
+from guara.application import Application
+from guara import it
 
 @login_required(login_url='login')
 def add_customer(request,customer_id):
@@ -39,23 +42,26 @@ def add_customer(request,customer_id):
 
 @login_required(login_url='login')
 def add_product(request):
-    form1 = ProductForm()
     if request.method == 'POST':
         form1 = ProductForm(request.POST)
         if form1.is_valid():
             p_name = form1.cleaned_data['p_name']
             p_price = form1.cleaned_data['p_price']
             p_descp = form1.cleaned_data['p_descp']
-
-            #INSERT INTO bakerystore_product(id,p_name,p_price,p_descp)
-            Product.objects.create(p_name=p_name,p_price=p_price,p_descp=p_descp)
+            # Preconditions, Business rules and post-validation
+            brain = Application()
+            (
+                brain.given(ValuesOfProductAreValid, name=p_name, price=p_price, description=p_descp)
+                .and_(ProductDoesNotExist, name=p_name)
+                .when(AddProduct, name=p_name, price=p_price, description=p_descp)
+                .then(it.IsTrue)
+            )
             messages.success(request, 'Product details addedd.')
             return redirect('homepage')
         else:
             messages.error(request, 'Invalid Details Entered.')
             return redirect(request.META['HTTP_REFERER'])
-            
-
+    form1 = ProductForm()
     context = {
         'form1':form1
     }
@@ -63,17 +69,21 @@ def add_product(request):
 
 @login_required(login_url='login')
 def update_product(request):
-    p = Product.objects.all()
     forms = UpdateProductForm()
     if request.method == 'POST':
         forms = ProductForm(request.POST)
         if forms.is_valid():
-            #product = forms.cleaned_data['product']
-            product = request.POST.get('product_id')
-            req_product = Product.objects.get(id=product)
+            product_id = request.POST.get('product_id')
             price = request.POST.get('price')
-            Product.objects.filter(req_product.id).update(p_price=price)
+            brain = Application()
+            (
+                brain.given(ValuesOfProductAreValid, price=price)
+                .and_(ProductExists, product_id=product_id)
+                .when(UpdateProduct, product_id=product_id, price=price)
+                .then(it.IsTrue)
+            )
             return redirect('homepage')
+    p = Product.objects.all()
     context = {
         'forms':forms,
         'p':p,

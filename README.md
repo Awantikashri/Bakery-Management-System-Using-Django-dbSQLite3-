@@ -31,6 +31,13 @@ This application basically deals with the sales and product management of a bake
 
 
 1. Open the link and enter username and password
+### Server setup
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python manage.py migrate
+python manage.py runserver
+```
 ### Web Login
 	Username : aparna.d	Password : welcome@1
 ### Django Admin
